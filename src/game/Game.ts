@@ -18,6 +18,8 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { VehicleController } from '../vehicle/VehicleController';
 import { CameraController } from '../camera/CameraController';
 import { InputManager } from '../utils/InputManager';
+import { Dashboard } from '../ui/Dashboard';
+import { AudioManager } from '../audio/AudioManager';
 
 import type { GameState, LoadingProgressCallback, QualitySettings } from '../types';
 
@@ -36,6 +38,8 @@ export class Game {
   private vehicleController: VehicleController | null = null;
   private cameraController: CameraController | null = null;
   private inputManager: InputManager | null = null;
+  private dashboard: Dashboard | null = null;
+  private audioManager: AudioManager | null = null;
   
   private shadowGenerator: ShadowGenerator | null = null;
   private sunLight: DirectionalLight | null = null;
@@ -119,7 +123,17 @@ export class Game {
         this.inputManager
       );
       
-      onProgress?.(95, 'Finalizing...');
+      onProgress?.(90, 'Initializing dashboard...');
+      
+      // Create dashboard UI
+      this.dashboard = new Dashboard(this.scene);
+      
+      onProgress?.(95, 'Initializing audio...');
+      
+      // Create audio manager
+      this.audioManager = new AudioManager(this.scene);
+      
+      onProgress?.(98, 'Finalizing...');
       
       // Optimize scene
       this.optimizeScene();
@@ -367,6 +381,25 @@ export class Game {
     // Update camera
     this.cameraController?.update(deltaTime);
     
+    // Update dashboard
+    if (this.dashboard && this.vehicleController) {
+      const vehicleState = this.vehicleController.getState();
+      this.dashboard.update(vehicleState, deltaTime);
+    }
+    
+    // Update audio
+    if (this.audioManager && this.vehicleController) {
+      const speed = this.vehicleController.getSpeed();
+      const rpm = this.vehicleController.getRPM();
+      const throttle = this.inputManager?.getThrottle() ?? 0;
+      this.audioManager.update(speed, rpm, throttle);
+      
+      // Play horn if pressed
+      if (this.inputManager?.isHornPressed()) {
+        this.audioManager.playHorn();
+      }
+    }
+    
     // Render
     this.scene.render();
   }
@@ -437,6 +470,8 @@ export class Game {
     this.vehicleController?.dispose();
     this.cameraController?.dispose();
     this.inputManager?.dispose();
+    this.dashboard?.dispose();
+    this.audioManager?.dispose();
     
     this.scene?.dispose();
     this.engine.dispose();

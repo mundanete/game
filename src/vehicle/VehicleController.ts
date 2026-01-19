@@ -11,11 +11,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody';
-import { PhysicsShape } from '@babylonjs/core/Physics/v2/physicsShape';
-import { PhysicsShapeBox } from '@babylonjs/core/Physics/v2/physicsShape';
-import { PhysicsShapeCylinder } from '@babylonjs/core/Physics/v2/physicsShape';
-import { PhysicsMotionType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
+import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 
 import { InputManager } from '../utils/InputManager';
 import { VEHICLE_CONFIG } from './VehicleConfig';
@@ -33,6 +30,7 @@ export class VehicleController {
   private chassisMesh: Mesh | null = null;
   private wheelMeshes: Mesh[] = [];
   private interiorMesh: Mesh | null = null;
+  private steeringWheelMesh: Mesh | null = null;
   
   // Physics
   private chassisBody: PhysicsBody | null = null;
@@ -216,6 +214,9 @@ export class VehicleController {
     steeringMaterial.diffuseColor = new Color3(0.1, 0.1, 0.1);
     steeringWheel.material = steeringMaterial;
     
+    // Store reference for animation
+    this.steeringWheelMesh = steeringWheel;
+    
     // Steering column
     const column = MeshBuilder.CreateCylinder(
       'steeringColumn',
@@ -239,7 +240,7 @@ export class VehicleController {
     // Create physics aggregate for chassis
     this.chassisAggregate = new PhysicsAggregate(
       this.chassisMesh,
-      PhysicsShapeBox,
+      PhysicsShapeType.BOX,
       {
         mass: this.config.mass.loaded,
         friction: 0.5,
@@ -307,6 +308,9 @@ export class VehicleController {
     
     // Update wheel visuals
     this.updateWheels(deltaTime);
+    
+    // Update steering wheel rotation
+    this.updateSteeringWheel();
   }
   
   /**
@@ -336,7 +340,7 @@ export class VehicleController {
     throttle: number,
     brake: number,
     handbrake: boolean,
-    deltaTime: number
+    _deltaTime: number
   ): void {
     const absSpeed = Math.abs(this.currentSpeed);
     
@@ -376,7 +380,7 @@ export class VehicleController {
   /**
    * Apply physics forces to vehicle
    */
-  private applyForces(deltaTime: number): void {
+  private applyForces(_deltaTime: number): void {
     if (!this.chassisBody || !this.chassisMesh) return;
     
     const velocity = this.chassisBody.getLinearVelocity();
@@ -441,7 +445,7 @@ export class VehicleController {
       if (!wheel) continue;
       
       // Update wheel rotation (rolling)
-      this.wheelRotations[i] += wheelRotationSpeed * deltaTime;
+      this.wheelRotations[i]! += wheelRotationSpeed * deltaTime;
       wheel.rotation.x = this.wheelRotations[i]!;
       
       // Apply steering to front wheels
@@ -479,6 +483,23 @@ export class VehicleController {
       
       wheel.rotationQuaternion = chassisRotation.multiply(wheelQuaternion);
     }
+  }
+  
+  /**
+   * Update steering wheel rotation based on steering angle
+   */
+  private updateSteeringWheel(): void {
+    if (!this.steeringWheelMesh) return;
+    
+    // Rotate steering wheel around its Z-axis (roll)
+    // Steering wheel is angled, so we rotate around local Z
+    // Max rotation: ~2.5 turns (900 degrees) for full lock
+    const maxSteeringWheelRotation = Math.PI * 2.5; // ~900 degrees
+    const normalizedSteering = this.steeringAngle / this.config.steering.maxAngle;
+    const wheelRotation = normalizedSteering * maxSteeringWheelRotation;
+    
+    // Apply rotation (keep X rotation for angle, add Z rotation for steering)
+    this.steeringWheelMesh.rotation.z = wheelRotation;
   }
   
   /**
