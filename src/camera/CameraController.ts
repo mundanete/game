@@ -30,13 +30,6 @@ export class CameraController {
   private positionLerp = 0.1;
   private rotationLerp = 0.15;
   
-  // First person camera offset (driver's head position)
-  private readonly fpOffset = new Vector3(-0.4, 1.2, 1.8);
-  
-  // Third person camera settings
-  private readonly tpDistance = 8;
-  private readonly tpHeight = 3;
-  
   private config: CameraConfig = {
     firstPerson: {
       offset: new Vector3(-0.4, 1.2, 1.8), // Left seat, head height, forward
@@ -165,10 +158,6 @@ export class CameraController {
    */
   private updateFirstPerson(deltaTime: number): void {
     if (!this.firstPersonCamera || !this.targetMesh) return;
-    
-    // Get vehicle transform
-    const vehiclePosition = this.targetMesh.position.clone();
-    const vehicleRotation = this.targetMesh.rotation.clone();
     
     // Calculate camera position in world space
     const offset = this.config.firstPerson.offset.clone();
